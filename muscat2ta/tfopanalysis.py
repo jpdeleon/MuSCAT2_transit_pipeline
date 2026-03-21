@@ -670,6 +670,45 @@ class TFOPAnalysis(TransitAnalysis):
 
         return txt
 
+    def summarize(self):
+        """added by Jerome"""
+        txt += f"We observed a full/ingress/egress on 20{self.date} UT in {','.join(self.passbands)} "
+
+        df = self.posterior_samples()
+        tc = df["tc"].median()
+        tc_sig = df["tc"].std()
+        tc0 = self.tc
+        tdiff = tc - tc0[0] - self.time_offset
+        tdiff_mins = abs(tdiff) * 60 * 24
+        timing = "late" if tdiff > 0 else "early"
+        tsigma = tdiff / tc0[1]
+
+        depths = []
+        for b in self.passbands:
+            m = df["k_" + b].median()
+            depth = 1e3 * m**2
+            # print(f'Rp/Rs({b})^2 = {depth:.2f} ppt')
+            depths.append(round(depth, 1))
+        # print(depths)
+        txt += f"and detected a {tdiff_mins:.1f}-min {timing} ({abs(tsigma):.1f} sigma), [Rp/Rs]^2: "
+        txt += f"{','.join(list(map(str, depths)))} ppt event using XXX\" uncontaminated/contaminated aperture.\n\n"
+
+        try:
+            dt = 2_450_000
+            txt += "Typical FWHM: NA\n"
+            txt += f"Predicted Tc: {tc0[0]+self.time_offset-dt:.6f} ± {tc0[1]:.6f} (+{dt}) BJD_TDB\n"
+            txt += f"Measured Tc: {tc-dt:.6f} ± {tc_sig:.6f} (+{dt}) BJD_TDB\n"
+            txt += "NEBcheck stars NOT cleared: NEBs not checked\n"
+            nobs = sum([len(d) for k,d in self.data.items()])
+            txt += f"No. of obs: {nobs}\n"
+            obs_dur = (self.obs_end-self.obs_start)*24*60
+            txt += f"Obs. duration: {obs_dur} min"
+            if save:
+                raise NotImplementedError
+        except Exception as e:
+            print(e)
+        return txt
+
     def save(self):
         delm = None
         if self.lpf.de:
