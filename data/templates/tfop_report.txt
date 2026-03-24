@@ -4,10 +4,15 @@ Target: $tid
 Reference star(s): $cids
 Target aperture: $tap
 Reference aperture(s): $raps
+Note: All passbands have the same aperture for each star.
 
-Tc: $tc ± $tce
-T14: $t14 ± $t14e days
+Typical FWHM: $fwhm pix
+Predicted Tc: $tc0 ± $tc0e BJD_TDB
+Measured Tc: $tc ± $tce BJD_TDB
+Tc offset: $tc_diff min $timing ($sig sigma)
+Duration: $t14 ± $t14e hr
+(Rp/R*)^2 (gp,rp,ip,zs): $k2 ppt
+NEBcheck stars NOT cleared: NA
 
-All passbands have the same aperture for each star.
-
+Report:
 **REPORT TEXT HERE**

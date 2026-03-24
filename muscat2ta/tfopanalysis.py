@@ -138,6 +138,10 @@ class TFOPAnalysis(TransitAnalysis):
         self.transit_center = self.tc
         self.transit_end = self.tc + 0.5 * ufloat(*self.toi.duration / 24)
 
+        self.time_offset = 2_450_000.0
+        self.obs_start = tmin
+        self.obs_end = tmax
+
         # Calculate transit probabilities
         # -------------------------------
         ns = 2000
@@ -605,13 +609,66 @@ class TFOPAnalysis(TransitAnalysis):
             tap, raps = '-', '-'
 
         df = self.posterior_samples()
+        if self.lpf.radius_ratio == 'achromatic':
+            k2 = round(df['k2'].median() * 1e3, 1)
+        else:
+            val = df.T[df.columns.str.contains('k2')].median(axis=1).apply(lambda x: x * 1e3).round(1).map(str)
+            k2 = ', '.join(val)
+
+        jd_offset = 2_450_000.0
+        tc0 = self.tc - jd_offset
+        tc_diff = (ufloat(df.tc.median(), df.tc.std()) - self.tc) * 24 * 60
+        timing = 'early' if tc_diff.n < 0 else 'late'
+        sig = round(abs(tc_diff.n) / (self.tc.s * 24 * 60), 1)
+
+        fwhm = ', '.join([f"{float(p.effective_fwhm.median()):.0f}" for p in self.phs])
 
         with open(dsubmit / f"{self.ticname}_{self.date}_MuSCAT2_report.txt", "w") as f:
             t = Template(report.read_text())
             f.write(t.safe_substitute(ticname=self.ticname, night=self.date, tid=self.tid, cids=self.cids,
-                                      tap=tap, raps=raps,
-                                      tc=round(df.tc.median(), 7), tce=round(df.tc.std(), 7),
-                                      t14=round(df.t14.median(),5), t14e=round(df.t14.std(), 5)))
+                                      tap=tap, raps=raps, fwhm=fwhm,
+                                      tc0=round(tc0.n, 4), tc0e=round(tc0.s, 4),
+                                      tc=round(df.tc.median() - jd_offset, 4), tce=round(df.tc.std(), 4),
+                                      tc_diff=round(abs(tc_diff.n), 2), tc_diffe=round(tc_diff.s, 2),
+                                      t14=round(df.t14.median() * 24, 2), t14e=round(df.t14.std() * 24, 2),
+                                      k2=k2, sig=sig, timing=timing))
+
+    def summarize_report(self):
+        """Added by Jerome"""
+        txt = ""
+        txt += f"We observed a full/ingress/egress on 20{self.date} UT in {','.join(self.passbands)} "
+
+        df = self.posterior_samples()
+        tc = df["tc"].median()
+        tc_sig = df["tc"].std()
+        tc0 = self.tc
+        tdiff = tc - tc0[0] - self.time_offset
+        tdiff_mins = abs(tdiff) * 60 * 24
+        timing = "late" if tdiff > 0 else "early"
+        tsigma = tdiff / tc0[1]
+
+        depths = []
+        for b in self.passbands:
+            m = df["k_" + b].median()
+            depth = 1e3 * m**2
+            depths.append(round(depth, 1))
+        txt += f"and detected a {tdiff_mins:.1f}-min {timing} ({abs(tsigma):.1f} sigma), [Rp/Rs]^2: "
+        txt += f"{','.join(list(map(str, depths)))} ppt event using XXX\" uncontaminated/contaminated target aperture.\n\n"
+
+        try:
+            dt = 2_450_000
+            txt += "Typical FWHM: NA\n"
+            txt += f"Predicted Tc: {tc0[0]+self.time_offset-dt:.6f} ± {tc0[1]:.6f} (+{dt}) BJD_TDB\n"
+            txt += f"Measured Tc: {tc-dt:.6f} ± {tc_sig:.6f} (+{dt}) BJD_TDB\n"
+            txt += "NEBcheck stars NOT cleared: NEBs not checked\n"
+            nobs = sum([len(d) for k, d in self.data.items()])
+            txt += f"No. of obs: {nobs}\n"
+            obs_dur = (self.obs_end - self.obs_start) * 24 * 60
+            txt += f"Obs. duration: {obs_dur:.0f} min\n"
+        except Exception:
+            pass
+
+        return txt
 
     def save(self):
         delm = None
