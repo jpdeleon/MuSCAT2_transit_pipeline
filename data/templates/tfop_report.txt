@@ -15,4 +15,4 @@ Duration: $t14 ± $t14e hr
 NEBcheck stars NOT cleared: NA
 
 Report:
-**REPORT TEXT HERE**
+$report
