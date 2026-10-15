@@ -578,8 +578,19 @@ class TFOPAnalysis(TransitAnalysis):
     def finalize(self):
         from pathlib import Path
         from string import Template
-        from shutil import copy2
+        from shutil import copyfile, copystat
         import muscat2ta
+
+        def copy2(src, dst):
+            # `shutil.copy2` raises PermissionError when the contents were copied but the
+            # timestamps cannot be set (e.g. a file owned by another user, or some network mounts).
+            # The contents are what matter here, so tolerate a failure to copy the metadata.
+            copyfile(src, dst)
+            try:
+                copystat(src, dst)
+            except PermissionError:
+                pass
+
         dsubmit = Path('submit')
         dsubmit.mkdir(exist_ok=True)
 

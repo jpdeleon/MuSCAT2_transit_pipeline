@@ -357,7 +357,9 @@ class TransitAnalysis:
         trg_apertures = lpf.target_apertures(pv)
         trg_med_fluxes = lpf.target_median_fluxes[:, trg_apertures]
 
-        baseline = squeeze(lpf.baseline(pv))
+        # `lpf.baseline` is a scalar when the baseline is fitted by least squares, so use
+        # `baseline_flux`, which handles both cases and always spans all the datapoints.
+        baseline = squeeze(lpf.baseline_flux(pv)) * ones_like(time)
         if lpf.with_transit:
             transit = squeeze(lpf.transit_model(pv).astype('d'))
         else:
