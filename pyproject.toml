@@ -53,7 +53,7 @@ dependencies = [
     "seaborn",
     "numba",
     "george",
-    "pytransit>=2.6.19",
+    "pytransit>=2.9.0",
     "ldtk",
     "uncertainties",
     "nudged",
