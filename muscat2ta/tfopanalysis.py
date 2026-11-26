@@ -657,9 +657,15 @@ class TFOPAnalysis(TransitAnalysis):
         tc_diff = (ufloat(df.tc.median(), df.tc.std()) - self.tc) * 24 * 60
         timing = 'early' if tc_diff.n < 0 else 'late'
         sig = abs(tc_diff.n) / (self.tc.s * 24 * 60)
+        try:
+            tap = f"{self.lpf.frozen_apertures[0].to_value(u.arcsec):.1f}"
+        except (IndexError, AttributeError, TypeError):
+            tap = 'XXX'
         return (f"We observed a full/ingress/egress on 20{self.date} UT in {','.join(self.passbands)} "
                 f"and detected a {abs(tc_diff.n):.1f}-min {timing} ({sig:.1f} sigma), [Rp/Rs]^2: {k2} ppt "
-                f"event using XXX\" uncontaminated/contaminated aperture.")
+                f"event using {tap}\" un/contaminated aperture. "
+                f"The transit depths do not show strong chromaticity. "
+                f"We can rule out deep eclipses in all the other nearby stars.")
 
     def save(self):
         delm = None
